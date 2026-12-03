@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { LayoutGrid, Map, SlidersHorizontal, ArrowUpDown, Phone, MessageSquare, Calculator, Heart, Sparkles, Building2, Trees, DollarSign, RotateCcw, ChevronLeft, ChevronRight, AlertTriangle, Upload, Plus, Loader2 } from 'lucide-react';
 import { Property, SearchFilters, OperationType, PropertyType } from './types';
-import { getAssetUrl, parseSafeDate } from './lib/utils';
+import { getAssetUrl, parseSafeDate, sortPropertiesByBaseOrder } from './lib/utils';
 
 import {
   subscribeToProperties,
@@ -257,6 +257,9 @@ export default function App() {
         propertyType: 'TODOS',
         zone: 'Todas las zonas',
         refCodeSearch: '',
+        onlyWithVideo: false,
+        onlyRecentlyUploaded: false,
+        sortBy: 'recent',
       }));
 
       // 2. Add or update property at the top of state
@@ -424,6 +427,10 @@ export default function App() {
 
   // FILTER LOGIC
   const filteredProperties = useMemo(() => {
+    const baseOrdered = sortPropertiesByBaseOrder(properties);
+    const baseOrderMap = new globalThis.Map<string, number>();
+    baseOrdered.forEach((p, idx) => baseOrderMap.set(p.id, idx));
+
     return properties.filter((p) => {
       // Operation filter
       if (filters.operation !== 'TODAS' && p.operation !== filters.operation) {
@@ -517,21 +524,7 @@ export default function App() {
         if (boostB > 0) return 1;
       }
 
-      // Default: recent (respect displayOrder if present, otherwise createdAt timestamp)
-      if (a.displayOrder !== undefined || b.displayOrder !== undefined) {
-        const orderA = a.displayOrder !== undefined ? a.displayOrder : 999999;
-        const orderB = b.displayOrder !== undefined ? b.displayOrder : 999999;
-        if (orderA !== orderB) return orderA - orderB;
-      }
-      const timeA = parseSafeDate(a.createdAt);
-      const timeB = parseSafeDate(b.createdAt);
-      const diff = timeB - timeA;
-      if (diff !== 0) return diff;
-      const isCustomA = !a.id.startsWith('mef-10');
-      const isCustomB = !b.id.startsWith('mef-10');
-      if (isCustomA && !isCustomB) return -1;
-      if (!isCustomA && isCustomB) return 1;
-      return 0;
+      return (baseOrderMap.get(a.id) ?? 999999) - (baseOrderMap.get(b.id) ?? 999999);
     });
   }, [filters, properties]);
 

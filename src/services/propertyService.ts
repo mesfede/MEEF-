@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { Property } from '../types';
-import { parseSafeDate } from '../lib/utils';
+import { sortPropertiesByBaseOrder } from '../lib/utils';
 
 const PROPERTIES_COLLECTION = 'properties';
 const DELETED_PROPERTIES_KEY = 'mef_deleted_property_ids';
@@ -166,28 +166,7 @@ export const getCombinedLocalProperties = (): Property[] => {
   const customRefCodes = new Set(customFiltered.map((p) => p.refCode).filter(Boolean));
 
   const list: Property[] = [...customFiltered];
-
-  // Sort properties to prevent random jumping
-  list.sort((a, b) => {
-    if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
-      if (a.displayOrder !== b.displayOrder) return a.displayOrder - b.displayOrder;
-    } else if (a.displayOrder !== undefined) {
-      return -1;
-    } else if (b.displayOrder !== undefined) {
-      return 1;
-    }
-
-    if (a.isRecentlyUploaded && !b.isRecentlyUploaded) return -1;
-    if (!a.isRecentlyUploaded && b.isRecentlyUploaded) return 1;
-    
-    const dateA = parseSafeDate(a.createdAt || '2000-01-01');
-    const dateB = parseSafeDate(b.createdAt || '2000-01-01');
-    if (dateA !== dateB) return dateB - dateA;
-    
-    return a.id.localeCompare(b.id);
-  });
-
-  return list;
+  return sortPropertiesByBaseOrder(list);
 };
 
 /**
@@ -276,26 +255,7 @@ export const subscribeToProperties = (
           }
         });
 
-        const firestoreList: Property[] = Array.from(firestorePropsMap.values());
-
-        firestoreList.sort((a, b) => {
-          if (a.displayOrder !== undefined && b.displayOrder !== undefined) {
-            if (a.displayOrder !== b.displayOrder) return a.displayOrder - b.displayOrder;
-          } else if (a.displayOrder !== undefined) {
-            return -1;
-          } else if (b.displayOrder !== undefined) {
-            return 1;
-          }
-
-          if (a.isRecentlyUploaded && !b.isRecentlyUploaded) return -1;
-          if (!a.isRecentlyUploaded && b.isRecentlyUploaded) return 1;
-          
-          const dateA = parseSafeDate(a.createdAt || '2000-01-01');
-          const dateB = parseSafeDate(b.createdAt || '2000-01-01');
-          if (dateA !== dateB) return dateB - dateA;
-          
-          return a.id.localeCompare(b.id);
-        });
+        const firestoreList: Property[] = sortPropertiesByBaseOrder(Array.from(firestorePropsMap.values()));
 
         onUpdate(firestoreList, isFromFirebase);
       },
@@ -331,36 +291,29 @@ const removeUndefinedValues = (obj: any): any => {
 /**
  * Add a new property to Firestore (and fallback to localStorage).
  */
-export const addPropertyToFirestore = async (propertyData: Omit<Property, 'id'>, existingProperties?: Property[]): Promise<string> => {
-  let docId = `mef-${Date.now()}`;
+export const addPropertyToFirestore = async (propertyData: Omit<Property, 'id'>, existingProperties?: Property[]): Promise<Property> => {
+  const docId = `mef-${Date.now()}`;
 
-  // Find the minimum displayOrder among existing properties to make this one appear at the top
+  // Find the minimum displayOrder across all existing properties so the new property appears first
   let minDisplayOrder = 1;
   let hasFoundDisplayOrder = false;
-  
-  if (existingProperties && existingProperties.length > 0) {
-    existingProperties.forEach((p) => {
-      if (p.displayOrder !== undefined) {
-        if (!hasFoundDisplayOrder || p.displayOrder < minDisplayOrder) {
-          minDisplayOrder = p.displayOrder;
-          hasFoundDisplayOrder = true;
-        }
-      }
-    });
-  }
 
-  // If we didn't have existingProperties or none had displayOrder, check local custom properties
-  if (!hasFoundDisplayOrder) {
-    const localProps = getCustomLocalProperties();
-    localProps.forEach((p) => {
-      if (p.displayOrder !== undefined) {
-        if (!hasFoundDisplayOrder || p.displayOrder < minDisplayOrder) {
-          minDisplayOrder = p.displayOrder;
+  const inspectOrder = (list: Property[]) => {
+    list.forEach((p) => {
+      if (p.displayOrder !== undefined && p.displayOrder !== null && !Number.isNaN(Number(p.displayOrder))) {
+        const orderVal = Number(p.displayOrder);
+        if (!hasFoundDisplayOrder || orderVal < minDisplayOrder) {
+          minDisplayOrder = orderVal;
           hasFoundDisplayOrder = true;
         }
       }
     });
+  };
+
+  if (existingProperties && existingProperties.length > 0) {
+    inspectOrder(existingProperties);
   }
+  inspectOrder(getCustomLocalProperties());
 
   if (db && !hasFoundDisplayOrder) {
     try {
@@ -373,7 +326,7 @@ export const addPropertyToFirestore = async (propertyData: Omit<Property, 'id'>,
       if (!querySnapshot.empty) {
         const firstDoc = querySnapshot.docs[0].data();
         if (firstDoc.displayOrder !== undefined) {
-          minDisplayOrder = firstDoc.displayOrder;
+          minDisplayOrder = Number(firstDoc.displayOrder);
           hasFoundDisplayOrder = true;
         }
       }
@@ -385,6 +338,8 @@ export const addPropertyToFirestore = async (propertyData: Omit<Property, 'id'>,
   // If no display order exists anywhere, default the new one to 1.
   // Otherwise, set it to minDisplayOrder - 1 so it is strictly smaller than the minimum, pushing it to the very top.
   const newDisplayOrder = hasFoundDisplayOrder ? minDisplayOrder - 1 : 1;
+  const resolvedDisplayOrder = propertyData.displayOrder !== undefined ? propertyData.displayOrder : newDisplayOrder;
+  const resolvedCreatedAt = propertyData.createdAt || new Date().toISOString();
 
   if (propertyData.featured) {
     const currentLocal = getCustomLocalProperties();
@@ -401,18 +356,19 @@ export const addPropertyToFirestore = async (propertyData: Omit<Property, 'id'>,
     }
   }
 
-  const fullProp: Property = { 
-    id: docId, 
-    ...propertyData, 
-    displayOrder: propertyData.displayOrder !== undefined ? propertyData.displayOrder : newDisplayOrder 
+  const fullProp: Property = {
+    id: docId,
+    ...propertyData,
+    displayOrder: resolvedDisplayOrder,
+    createdAt: resolvedCreatedAt,
   };
   saveCustomLocalProperty(fullProp);
 
   if (db) {
     const cleanData = removeUndefinedValues({
       ...propertyData,
-      displayOrder: propertyData.displayOrder !== undefined ? propertyData.displayOrder : newDisplayOrder,
-      createdAt: new Date().toISOString().split('T')[0],
+      displayOrder: resolvedDisplayOrder,
+      createdAt: resolvedCreatedAt,
       updatedAt: Timestamp.now(),
     });
     // Don't wait for addDoc, it might hang if db is unconfigured
@@ -421,7 +377,7 @@ export const addPropertyToFirestore = async (propertyData: Omit<Property, 'id'>,
     });
   }
 
-  return docId;
+  return fullProp;
 };
 
 /**

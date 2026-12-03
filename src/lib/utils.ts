@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import type { Property } from '../types';
 export const getAssetUrl = (path: string): string => {
   if (!path) return path;
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
@@ -73,4 +74,65 @@ export const parseSafeDate = (dateStr?: string): number => {
   const parsed = Date.parse(trimmed);
   return isNaN(parsed) ? 0 : parsed;
 };
+
+/**
+ * Computes a deterministic, strictly transitive base catalog order.
+ * Respects explicit `displayOrder` among ordered properties, and merges
+ * properties without `displayOrder` chronologically by `createdAt` instead
+ * of pushing them to the end (999999).
+ */
+export const sortPropertiesByBaseOrder = (list: Property[]): Property[] => {
+  const ordered: Property[] = [];
+  const unordered: Property[] = [];
+
+  for (const p of list) {
+    if (p.displayOrder !== undefined && p.displayOrder !== null && !Number.isNaN(Number(p.displayOrder))) {
+      ordered.push(p);
+    } else {
+      unordered.push(p);
+    }
+  }
+
+  ordered.sort((a, b) => {
+    const orderDiff = Number(a.displayOrder) - Number(b.displayOrder);
+    if (orderDiff !== 0) return orderDiff;
+    const timeDiff = parseSafeDate(b.createdAt) - parseSafeDate(a.createdAt);
+    if (timeDiff !== 0) return timeDiff;
+    const isCustomA = !a.id.startsWith('mef-10');
+    const isCustomB = !b.id.startsWith('mef-10');
+    if (isCustomA && !isCustomB) return -1;
+    if (!isCustomA && isCustomB) return 1;
+    return a.id.localeCompare(b.id);
+  });
+
+  unordered.sort((a, b) => {
+    const timeDiff = parseSafeDate(b.createdAt) - parseSafeDate(a.createdAt);
+    if (timeDiff !== 0) return timeDiff;
+    const isCustomA = !a.id.startsWith('mef-10');
+    const isCustomB = !b.id.startsWith('mef-10');
+    if (isCustomA && !isCustomB) return -1;
+    if (!isCustomA && isCustomB) return 1;
+    return a.id.localeCompare(b.id);
+  });
+
+  const merged = [...ordered];
+  let minSearchIndex = 0;
+  for (const u of unordered) {
+    const uTime = parseSafeDate(u.createdAt);
+    let insertIdx = merged.length;
+    if (uTime > 0) {
+      for (let i = minSearchIndex; i < merged.length; i++) {
+        if (parseSafeDate(merged[i].createdAt) <= uTime) {
+          insertIdx = i;
+          break;
+        }
+      }
+    }
+    merged.splice(insertIdx, 0, u);
+    minSearchIndex = insertIdx + 1;
+  }
+
+  return merged;
+};
+
 

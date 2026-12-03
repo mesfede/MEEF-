@@ -310,16 +310,37 @@ export const AdminPropertyModal: React.FC<AdminPropertyModalProps> = ({
       const randomRef = `MEF-${Math.floor(100 + Math.random() * 900)}`;
       setRefCode(randomRef);
       setTitle('');
+      setOperation('VENTA');
+      setType('Casa');
       setPriceUSD('');
+      setPriceARS('');
+      setExpensesARS(0);
+      setZone('General La Madrid - Centro');
+      setAddress('Calle San Martín 500');
+      setCity('General La Madrid');
+      setLat(-37.2483);
+      setLng(-61.2619);
+      setCoveredArea(150);
+      setTotalArea(400);
+      setBedrooms(3);
+      setBathrooms(2);
+      setGarages(1);
       setDescription('');
       setImageUrlsText('');
       setMainImageIndex(0);
       setVideoUrl('');
+      setVideoType('mp4');
       setInstagramUrl('');
+      setFeatured(false);
+      setIsNewDevelopment(false);
+      setIsRecentlyUploaded(true);
       setStatusBanner('NINGUNA');
+      setDisplayOrder('');
       setAllAmenities(stored);
       setSelectedAmenities(['Parrilla', 'Gas Natural', 'Agua Corriente']);
     }
+    setErrorMsg('');
+    setSuccessMsg('');
     setAmenitySearchQuery('');
   }, [propertyToEdit, isOpen]);
 
@@ -451,20 +472,20 @@ export const AdminPropertyModal: React.FC<AdminPropertyModalProps> = ({
 
     let targetId = propertyToEdit?.id;
 
+    let savedFullProperty: Property = {
+      id: targetId || `mef-${Date.now()}`,
+      ...propertyPayload,
+    };
+
     try {
       if (targetId) {
         await updatePropertyInFirestore(targetId, propertyPayload);
         setSuccessMsg('¡Propiedad actualizada exitosamente!');
       } else {
-        const newDocId = await addPropertyToFirestore(propertyPayload, existingProperties);
-        targetId = newDocId;
+        savedFullProperty = await addPropertyToFirestore(propertyPayload, existingProperties);
+        targetId = savedFullProperty.id;
         setSuccessMsg('¡Nueva propiedad guardada exitosamente!');
       }
-
-      const savedFullProperty: Property = {
-        id: targetId || `mef-${Date.now()}`,
-        ...propertyPayload,
-      };
 
       setTimeout(() => {
         if (onSavedSuccess) onSavedSuccess(savedFullProperty);
