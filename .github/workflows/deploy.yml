@@ -1,6 +1,7 @@
 name: Deploy to Hostinger FTP
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -39,7 +40,8 @@ jobs:
           protocol: ftps
           port: 21
           security: loose
-          timeout: 60000
+          timeout: 120000
+          log-level: verbose
           local-dir: ./dist/
           server-dir: ${{ secrets.FTP_REMOTE_PATH || '/public_html/' }}
 
