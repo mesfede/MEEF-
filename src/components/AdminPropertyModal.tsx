@@ -29,6 +29,7 @@ import {
 import { Property, OperationType, PropertyType } from '../types';
 import { ZONES_LIST } from '../data/properties';
 import { addPropertyToFirestore, updatePropertyInFirestore, saveCustomLocalProperty } from '../services/propertyService';
+import { isRecentlyUploadedActive } from '../lib/utils';
 
 export const normalizeImageUrl = (rawUrl: string): string => {
   if (!rawUrl) return '';
@@ -295,7 +296,7 @@ export const AdminPropertyModal: React.FC<AdminPropertyModalProps> = ({
 
       setFeatured(Boolean(propertyToEdit.featured));
       setIsNewDevelopment(Boolean(propertyToEdit.isNewDevelopment));
-      setIsRecentlyUploaded(Boolean(propertyToEdit.isRecentlyUploaded));
+      setIsRecentlyUploaded(isRecentlyUploadedActive(propertyToEdit));
       setStatusBanner(propertyToEdit.statusBanner || 'NINGUNA');
       setDisplayOrder(propertyToEdit.displayOrder !== undefined ? propertyToEdit.displayOrder : '');
 
@@ -429,6 +430,16 @@ export const AdminPropertyModal: React.FC<AdminPropertyModalProps> = ({
       }
     }
 
+    const wasRecentlyActive = propertyToEdit ? isRecentlyUploadedActive(propertyToEdit) : false;
+    let recentlyUploadedAt: string | undefined = undefined;
+    if (isRecentlyUploaded) {
+      if (!propertyToEdit || !wasRecentlyActive) {
+        recentlyUploadedAt = new Date().toISOString();
+      } else {
+        recentlyUploadedAt = propertyToEdit.recentlyUploadedAt || propertyToEdit.createdAt;
+      }
+    }
+
     const propertyPayload: Omit<Property, 'id'> = {
       refCode: refCode.trim() || `MEF-${Math.floor(1000 + Math.random() * 9000)}`,
       title: title.trim(),
@@ -454,6 +465,7 @@ export const AdminPropertyModal: React.FC<AdminPropertyModalProps> = ({
       featured,
       isNewDevelopment,
       isRecentlyUploaded,
+      recentlyUploadedAt,
       statusBanner: hasStatusBanner ? statusBanner : undefined,
       statusBannerUpdatedAt,
       displayOrder: displayOrder !== '' ? Number(displayOrder) : undefined,
@@ -1023,10 +1035,15 @@ export const AdminPropertyModal: React.FC<AdminPropertyModalProps> = ({
                   onChange={(e) => setIsRecentlyUploaded(e.target.checked)}
                   className="w-4 h-4 text-yellow-600 rounded focus:ring-yellow-500"
                 />
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-yellow-400 text-black text-xs font-black uppercase tracking-wide shadow-xs">
-                  <Flame className="w-3.5 h-3.5 text-black fill-black shrink-0" />
-                  <span>Recién Subida</span>
-                </span>
+                <div className="flex flex-col">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-yellow-400 text-black text-xs font-black uppercase tracking-wide shadow-xs w-fit">
+                    <Flame className="w-3.5 h-3.5 text-black fill-black shrink-0" />
+                    <span>Recién Subida</span>
+                  </span>
+                  <span className="text-[10px] text-zinc-600 mt-1">
+                    Se quita sola a los 5 días
+                  </span>
+                </div>
               </label>
 
               <label className="flex items-center gap-2.5 p-3 rounded-xl border border-zinc-200 bg-white cursor-pointer hover:bg-zinc-100 transition-colors">
@@ -1056,7 +1073,7 @@ export const AdminPropertyModal: React.FC<AdminPropertyModalProps> = ({
                 <option value="Vendida">Vendida</option>
               </select>
               <p className="text-[11px] text-zinc-500">
-                Al activarla, la propiedad aparecerá primera en el catálogo durante 7 días con el cartel colgado; luego volverá automáticamente a su posición original manteniendo el cartel.
+                Mostrará el cartel colgado sobre la imagen respetando siempre el orden original de la propiedad en el catálogo.
               </p>
             </div>
 

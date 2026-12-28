@@ -135,4 +135,23 @@ export const sortPropertiesByBaseOrder = (list: Property[]): Property[] => {
   return merged;
 };
 
+export const RECENTLY_UPLOADED_DURATION_MS = 5 * 24 * 60 * 60 * 1000;
+
+/**
+ * Returns true only while the "Recién Subida" tag is within 5 days
+ * from when it was applied (`recentlyUploadedAt`), or from `createdAt`
+ * for older properties that don't yet have `recentlyUploadedAt`.
+ */
+export const isRecentlyUploadedActive = (
+  property?: Pick<Property, 'isRecentlyUploaded' | 'recentlyUploadedAt' | 'createdAt'> | null,
+  nowMs: number = Date.now()
+): boolean => {
+  if (!property?.isRecentlyUploaded) return false;
+  const referenceDate = property.recentlyUploadedAt || property.createdAt;
+  const startTime = parseSafeDate(referenceDate);
+  if (startTime <= 0) return false;
+  return nowMs - startTime < RECENTLY_UPLOADED_DURATION_MS;
+};
+
+
 

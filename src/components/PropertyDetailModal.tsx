@@ -174,7 +174,11 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                     alt={property.title}
                     referrerPolicy="no-referrer"
                     className={`w-full h-full object-cover transition-all duration-700 group-hover:scale-102 ${
-                      isSold || isReserved ? 'grayscale contrast-[1.05] brightness-90 group-hover:grayscale-[0.40] group-hover:brightness-95' : ''
+                      isReserved
+                        ? 'sepia-[0.85] saturate-[1.7] brightness-[0.95] contrast-[1.02] group-hover:sepia-[0.35] group-hover:saturate-[1.2] group-hover:brightness-100'
+                        : isSold
+                        ? 'grayscale contrast-[1.05] brightness-90 group-hover:grayscale-[0.40] group-hover:brightness-95'
+                        : ''
                     }`}
                     onError={() => {
                       setFailedImageIndexes((prev) => ({ ...prev, [activeImageIndex]: true }));
@@ -187,11 +191,15 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                   <img src={getAssetUrl('/logo-white.png')} alt="" className="w-full h-full object-contain drop-shadow-md" />
                 </div>
 
-                {/* Cartel Colgado Institucional - Cartel Real de Inmobiliaria con Banda VENDIDA */}
+                {/* Cartel Colgado Institucional - Cartel Real de Inmobiliaria con Banda VENDIDA / RESERVADA */}
                 {property.statusBanner && property.statusBanner !== 'NINGUNA' && (
                   <div className="absolute inset-0 pointer-events-none z-20 flex flex-col items-center justify-start select-none animate-fade-in">
-                    {/* Soft dark vignette over the photo */}
-                    <div className="absolute inset-0 bg-black/25 pointer-events-none" />
+                    {/* Soft tint vignette over the photo (yellowish for reserved, dark for sold/other) */}
+                    <div
+                      className={`absolute inset-0 pointer-events-none transition-opacity duration-700 ${
+                        isReserved ? 'bg-yellow-400/25 group-hover:bg-yellow-400/10' : 'bg-black/25'
+                      }`}
+                    />
 
                     {/* Hanging Wires - Ultra-fine steel wire ("tipo alambre") */}
                     <div className="relative flex justify-between w-[200px] sm:w-[240px] h-24 sm:h-32 md:h-36 pointer-events-none">
@@ -230,14 +238,22 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                           />
                         </div>
 
-                        {/* Banda Negra Plena con Letra Blanca: VENDIDA / Estado */}
-                        <div className="w-full bg-black py-2 sm:py-2.5 px-4 flex items-center justify-center border-t-2 border-white shadow-inner">
+                        {/* Banda Plena Inferior: Amarilla con letra negra para RESERVADA, Negra con letra blanca para VENDIDA / otras */}
+                        <div
+                          className={`w-full py-2 sm:py-2.5 px-4 flex items-center justify-center border-t-2 border-white shadow-inner ${
+                            isReserved ? 'bg-yellow-400' : 'bg-black'
+                          }`}
+                        >
                           <div className="flex items-center justify-center gap-2.5">
-                            <span className="w-2 h-2 rounded-full bg-[#48A82D]" />
-                            <span className="text-lg sm:text-xl font-black text-white tracking-[0.22em] uppercase font-cinzel leading-none drop-shadow-xs">
+                            <span className={`w-2 h-2 rounded-full ${isReserved ? 'bg-black' : 'bg-[#48A82D]'}`} />
+                            <span
+                              className={`text-lg sm:text-xl font-black tracking-[0.22em] uppercase font-cinzel leading-none drop-shadow-xs ${
+                                isReserved ? 'text-black' : 'text-white'
+                              }`}
+                            >
                               {property.statusBanner}
                             </span>
-                            <span className="w-2 h-2 rounded-full bg-[#48A82D]" />
+                            <span className={`w-2 h-2 rounded-full ${isReserved ? 'bg-black' : 'bg-[#48A82D]'}`} />
                           </div>
                         </div>
                       </div>

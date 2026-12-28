@@ -72,6 +72,7 @@ export const saveCustomLocalProperty = (property: Property) => {
       ...property,
       statusBanner: property.statusBanner && property.statusBanner !== 'NINGUNA' ? property.statusBanner : undefined,
       statusBannerUpdatedAt: property.statusBanner && property.statusBanner !== 'NINGUNA' ? property.statusBannerUpdatedAt : undefined,
+      recentlyUploadedAt: property.isRecentlyUploaded ? property.recentlyUploadedAt : undefined,
     };
     const idx = current.findIndex((p) => p.id === cleanProp.id || (p.refCode && p.refCode === cleanProp.refCode));
     if (idx >= 0) {
@@ -134,6 +135,10 @@ const mapDocToProperty = (id: string, data: any): Property => {
     featured: Boolean(data.featured),
     isNewDevelopment: Boolean(data.isNewDevelopment),
     isRecentlyUploaded: Boolean(data.isRecentlyUploaded),
+    recentlyUploadedAt:
+      typeof data.recentlyUploadedAt?.toDate === 'function'
+        ? data.recentlyUploadedAt.toDate().toISOString()
+        : data.recentlyUploadedAt || undefined,
     statusBanner: data.statusBanner && data.statusBanner !== 'NINGUNA' ? data.statusBanner : undefined,
     statusBannerUpdatedAt:
       typeof data.statusBannerUpdatedAt?.toDate === 'function'
@@ -340,6 +345,9 @@ export const addPropertyToFirestore = async (propertyData: Omit<Property, 'id'>,
   const newDisplayOrder = hasFoundDisplayOrder ? minDisplayOrder - 1 : 1;
   const resolvedDisplayOrder = propertyData.displayOrder !== undefined ? propertyData.displayOrder : newDisplayOrder;
   const resolvedCreatedAt = propertyData.createdAt || new Date().toISOString();
+  const resolvedRecentlyUploadedAt = propertyData.isRecentlyUploaded
+    ? propertyData.recentlyUploadedAt || resolvedCreatedAt
+    : undefined;
 
   if (propertyData.featured) {
     const currentLocal = getCustomLocalProperties();
@@ -361,6 +369,7 @@ export const addPropertyToFirestore = async (propertyData: Omit<Property, 'id'>,
     ...propertyData,
     displayOrder: resolvedDisplayOrder,
     createdAt: resolvedCreatedAt,
+    recentlyUploadedAt: resolvedRecentlyUploadedAt,
   };
   saveCustomLocalProperty(fullProp);
 
@@ -369,6 +378,7 @@ export const addPropertyToFirestore = async (propertyData: Omit<Property, 'id'>,
       ...propertyData,
       displayOrder: resolvedDisplayOrder,
       createdAt: resolvedCreatedAt,
+      recentlyUploadedAt: resolvedRecentlyUploadedAt,
       updatedAt: Timestamp.now(),
     });
     // Don't wait for addDoc, it might hang if db is unconfigured
@@ -424,6 +434,11 @@ export const updatePropertyInFirestore = async (id: string, propertyData: Partia
     }
     if ('displayOrder' in propertyData && propertyData.displayOrder === undefined) {
       cleanData.displayOrder = deleteField();
+    }
+    if ('isRecentlyUploaded' in propertyData && !propertyData.isRecentlyUploaded) {
+      cleanData.recentlyUploadedAt = deleteField();
+    } else if ('recentlyUploadedAt' in propertyData && !propertyData.recentlyUploadedAt) {
+      cleanData.recentlyUploadedAt = deleteField();
     }
     setDoc(docRef, cleanData, { merge: true }).catch(e => {
       console.warn('Firestore update notice:', e);

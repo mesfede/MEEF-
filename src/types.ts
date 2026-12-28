@@ -38,6 +38,7 @@ export interface Property {
   featured?: boolean;
   isNewDevelopment?: boolean;
   isRecentlyUploaded?: boolean;
+  recentlyUploadedAt?: string; // ISO date timestamp of when "Recién Subida" was applied (auto-expires after 5 days)
   statusBanner?: string; // 'ULTIMOS_LOTES' | 'RESERVADA' | 'VENDIDA' or custom text
   statusBannerUpdatedAt?: string; // ISO date timestamp of when the status was assigned
   videoUrl?: string; // MP4 video URL or embed link

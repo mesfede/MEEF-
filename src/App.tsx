@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { LayoutGrid, Map, SlidersHorizontal, ArrowUpDown, Phone, MessageSquare, Calculator, Heart, Sparkles, Building2, Trees, DollarSign, RotateCcw, ChevronLeft, ChevronRight, AlertTriangle, Upload, Plus, Loader2 } from 'lucide-react';
 import { Property, SearchFilters, OperationType, PropertyType } from './types';
-import { getAssetUrl, parseSafeDate, sortPropertiesByBaseOrder } from './lib/utils';
+import { getAssetUrl, sortPropertiesByBaseOrder, isRecentlyUploadedActive } from './lib/utils';
 
 import {
   subscribeToProperties,
@@ -204,6 +204,25 @@ export default function App() {
       clearTimeout(timer);
     };
   }, []);
+
+  // Automatically remove expired "Recién Subida" (> 5 days) flags in Firestore when admin is logged in
+  const cleanedExpiredRecentlyRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!isAdminLoggedIn || !isFirebaseConnected) return;
+    properties.forEach((p) => {
+      if (
+        p.isRecentlyUploaded &&
+        !isRecentlyUploadedActive(p) &&
+        !cleanedExpiredRecentlyRef.current.has(p.id)
+      ) {
+        cleanedExpiredRecentlyRef.current.add(p.id);
+        updatePropertyInFirestore(p.id, {
+          isRecentlyUploaded: false,
+          recentlyUploadedAt: undefined,
+        }).catch(() => {});
+      }
+    });
+  }, [isAdminLoggedIn, isFirebaseConnected, properties]);
 
   // Admin Auth Handlers
   const handleOpenAddProperty = () => {
@@ -463,8 +482,8 @@ export default function App() {
       // Only with video
       if (filters.onlyWithVideo && !p.videoUrl) return false;
 
-      // Only recently uploaded
-      if (filters.onlyRecentlyUploaded && !p.isRecentlyUploaded) return false;
+      // Only recently uploaded (must be within the 5-day active window)
+      if (filters.onlyRecentlyUploaded && !isRecentlyUploadedActive(p)) return false;
 
       // Ref code or keyword search
       if (filters.refCodeSearch.trim() !== '') {
@@ -488,42 +507,7 @@ export default function App() {
       if (filters.sortBy === 'price-desc') return (b.priceUSD || 0) - (a.priceUSD || 0);
       if (filters.sortBy === 'area-desc') return (b.totalArea || 0) - (a.totalArea || 0);
 
-      // Status banner temporary boost (shows first for 7 days / 1 week, then returns to original place)
-      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-      const getStatusBoostTime = (p: Property): number => {
-        if (!p.statusBanner || p.statusBanner === 'NINGUNA') return 0;
-        if (p.statusBannerUpdatedAt) {
-          const bannerTime = parseSafeDate(p.statusBannerUpdatedAt);
-          if (bannerTime > 0) {
-            const elapsed = Date.now() - bannerTime;
-            if (elapsed >= 0 && elapsed <= SEVEN_DAYS_MS) {
-              return bannerTime;
-            }
-          }
-          return 0; // Expired past 7 days -> back to original place
-        }
-        // Legacy properties with statusBanner but no statusBannerUpdatedAt:
-        // only boost if created within the last 7 days; otherwise return 0 so they stay in their original place.
-        const createdTime = parseSafeDate(p.createdAt);
-        if (createdTime > 0) {
-          const elapsed = Date.now() - createdTime;
-          if (elapsed >= 0 && elapsed <= SEVEN_DAYS_MS) {
-            return createdTime;
-          }
-        }
-        return 0;
-      };
-
-      const boostA = getStatusBoostTime(a);
-      const boostB = getStatusBoostTime(b);
-      if (boostA > 0 || boostB > 0) {
-        if (boostA > 0 && boostB > 0) {
-          return boostB - boostA; // More recently tagged appears first among boosted
-        }
-        if (boostA > 0) return -1;
-        if (boostB > 0) return 1;
-      }
-
+      // Always respect the original catalog order regardless of status banner (Vendida, Reservada, etc.)
       return (baseOrderMap.get(a.id) ?? 999999) - (baseOrderMap.get(b.id) ?? 999999);
     });
   }, [filters, properties]);

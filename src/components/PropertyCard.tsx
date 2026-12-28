@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Heart, MapPin, Maximize, Bed, Bath, Car, Trees, ArrowUpRight, ChevronLeft, ChevronRight, Video, Play, Star, Flame, Instagram, Edit3, Trash2, ArrowUp, ArrowDown, Home, Image } from 'lucide-react';
 import { Property } from '../types';
-import { getAssetUrl, formatLocationName } from '../lib/utils';
+import { getAssetUrl, formatLocationName, isRecentlyUploadedActive } from '../lib/utils';
 import { trackWhatsAppClick } from '../lib/analytics';
 
 interface PropertyImagePlaceholderProps {
@@ -153,7 +153,11 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
             referrerPolicy="no-referrer"
             loading="lazy"
             className={`w-full h-full object-cover transition-all duration-700 pointer-events-none group-hover:scale-105 ${
-              isSold || isReserved ? 'grayscale contrast-[1.05] brightness-90 group-hover:grayscale-[0.40] group-hover:brightness-95' : ''
+              isReserved
+                ? 'sepia-[0.85] saturate-[1.7] brightness-[0.95] contrast-[1.02] group-hover:sepia-[0.35] group-hover:saturate-[1.2] group-hover:brightness-100'
+                : isSold
+                ? 'grayscale contrast-[1.05] brightness-90 group-hover:grayscale-[0.40] group-hover:brightness-95'
+                : ''
             }`}
             onError={() => {
               setFailedImageIndexes((prev) => ({ ...prev, [currentImageIndex]: true }));
@@ -166,11 +170,15 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           <img src={getAssetUrl('/logo-white.png')} alt="" className="w-full h-full object-contain" />
         </div>
 
-        {/* Cartel Colgado Institucional - Cartel Real de Inmobiliaria con Banda VENDIDA */}
+        {/* Cartel Colgado Institucional - Cartel Real de Inmobiliaria con Banda VENDIDA / RESERVADA */}
         {property.statusBanner && property.statusBanner !== 'NINGUNA' && (
           <div className="absolute inset-0 pointer-events-none z-20 flex flex-col items-center justify-start select-none animate-fade-in">
-            {/* Soft dark vignette over the photo */}
-            <div className="absolute inset-0 bg-black/25 pointer-events-none" />
+            {/* Soft tint vignette over the photo (yellowish for reserved, dark for sold/other) */}
+            <div
+              className={`absolute inset-0 pointer-events-none transition-opacity duration-700 ${
+                isReserved ? 'bg-yellow-400/25 group-hover:bg-yellow-400/10' : 'bg-black/25'
+              }`}
+            />
 
             {/* Hanging Wires - Ultra-fine steel wire ("tipo alambre") */}
             <div className="relative flex justify-between w-[160px] sm:w-[190px] h-16 sm:h-20 pointer-events-none">
@@ -209,14 +217,22 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
                   />
                 </div>
 
-                {/* Banda Negra Plena con Letra Blanca: VENDIDA / Estado */}
-                <div className="w-full bg-black py-1.5 sm:py-2 px-3 flex items-center justify-center border-t-2 border-white shadow-inner">
+                {/* Banda Plena Inferior: Amarilla con letra negra para RESERVADA, Negra con letra blanca para VENDIDA / otras */}
+                <div
+                  className={`w-full py-1.5 sm:py-2 px-3 flex items-center justify-center border-t-2 border-white shadow-inner ${
+                    isReserved ? 'bg-yellow-400' : 'bg-black'
+                  }`}
+                >
                   <div className="flex items-center justify-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#48A82D]" />
-                    <span className="text-base sm:text-lg font-black text-white tracking-[0.2em] uppercase font-cinzel leading-none drop-shadow-xs">
+                    <span className={`w-1.5 h-1.5 rounded-full ${isReserved ? 'bg-black' : 'bg-[#48A82D]'}`} />
+                    <span
+                      className={`text-base sm:text-lg font-black tracking-[0.2em] uppercase font-cinzel leading-none drop-shadow-xs ${
+                        isReserved ? 'text-black' : 'text-white'
+                      }`}
+                    >
                       {property.statusBanner}
                     </span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#48A82D]" />
+                    <span className={`w-1.5 h-1.5 rounded-full ${isReserved ? 'bg-black' : 'bg-[#48A82D]'}`} />
                   </div>
                 </div>
               </div>
@@ -265,7 +281,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
               <span>DESTACADA</span>
             </span>
           )}
-          {property.isRecentlyUploaded && (
+          {isRecentlyUploadedActive(property) && (
             <span className="text-[10px] font-black px-2.5 py-1 rounded-md bg-yellow-400 text-black uppercase tracking-wider flex items-center gap-1 shadow-md">
               <Flame className="w-3 h-3 fill-black text-black shrink-0" />
               <span>RECIÉN SUBIDA</span>
