@@ -153,5 +153,43 @@ export const isRecentlyUploadedActive = (
   return nowMs - startTime < RECENTLY_UPLOADED_DURATION_MS;
 };
 
+export interface StatusBannerImageInfo {
+  src: string;
+  alt: string;
+  variant: 'reservada' | 'vendida' | 'ultimos_lotes';
+}
 
+/**
+ * Maps a property's statusBanner text to its corresponding graphic label asset.
+ */
+export const getStatusBannerImage = (statusBanner?: string): StatusBannerImageInfo | null => {
+  if (!statusBanner || statusBanner === 'NINGUNA') return null;
+  const normalized = statusBanner
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
 
+  if (normalized.includes('reservada')) {
+    return {
+      src: getAssetUrl('/assets/aistudio/reservada_12db83c3.png'),
+      alt: 'Reservada',
+      variant: 'reservada',
+    };
+  }
+  if (normalized.includes('vendida')) {
+    return {
+      src: getAssetUrl('/assets/aistudio/vendida_9a3b4677.png'),
+      alt: 'Vendida',
+      variant: 'vendida',
+    };
+  }
+  if (normalized.includes('ultimos') && normalized.includes('lote')) {
+    return {
+      src: getAssetUrl('/assets/aistudio/ultimos_lotes_265218f4.png'),
+      alt: 'Últimos lotes',
+      variant: 'ultimos_lotes',
+    };
+  }
+  return null;
+};

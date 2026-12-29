@@ -1073,7 +1073,7 @@ export const AdminPropertyModal: React.FC<AdminPropertyModalProps> = ({
                 <option value="Vendida">Vendida</option>
               </select>
               <p className="text-[11px] text-zinc-500">
-                Mostrará el cartel colgado sobre la imagen respetando siempre el orden original de la propiedad en el catálogo.
+                Mostrará el rótulo gráfico (Reservada, Vendida o Últimos lotes) sobre la imagen respetando siempre el orden original de la propiedad en el catálogo.
               </p>
             </div>
 

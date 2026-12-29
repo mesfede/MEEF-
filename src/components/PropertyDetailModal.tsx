@@ -10,7 +10,7 @@ const getInstagramEmbedUrl = (url?: string): string | null => {
 import React, { useState, useRef, useEffect } from 'react';
 import { X, MapPin, Maximize, Bed, Bath, Car, Phone, Mail, CheckCircle2, ChevronLeft, ChevronRight, Share2, Heart, Trees, Video, ExternalLink, Star, FileText, Plus, Minus, Home, Instagram } from 'lucide-react';
 import { Property } from '../types';
-import { getAssetUrl, formatLocationName, formatFullAddress } from '../lib/utils';
+import { getAssetUrl, formatLocationName, formatFullAddress, getStatusBannerImage } from '../lib/utils';
 import { PropertyImagePlaceholder } from './PropertyCard';
 import { trackWhatsAppClick } from '../lib/analytics';
 
@@ -57,8 +57,9 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
 
   if (!property) return null;
 
-  const isSold = property.statusBanner && property.statusBanner !== 'NINGUNA' && property.statusBanner.toLowerCase().includes('vendida');
-  const isReserved = property.statusBanner && property.statusBanner !== 'NINGUNA' && property.statusBanner.toLowerCase().includes('reservada');
+  const bannerInfo = getStatusBannerImage(property.statusBanner);
+  const isSold = bannerInfo?.variant === 'vendida';
+  const isReserved = bannerInfo?.variant === 'reservada';
 
   const currentPhotoUrl = property.images[activeImageIndex] || property.images[0] || '';
 
@@ -175,7 +176,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                     referrerPolicy="no-referrer"
                     className={`w-full h-full object-cover transition-all duration-700 group-hover:scale-102 ${
                       isReserved
-                        ? 'sepia-[0.85] saturate-[1.7] brightness-[0.95] contrast-[1.02] group-hover:sepia-[0.35] group-hover:saturate-[1.2] group-hover:brightness-100'
+                        ? 'grayscale brightness-[0.95] contrast-[1.02] group-hover:grayscale-[0.35] group-hover:brightness-100'
                         : isSold
                         ? 'grayscale contrast-[1.05] brightness-90 group-hover:grayscale-[0.40] group-hover:brightness-95'
                         : ''
@@ -191,73 +192,39 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                   <img src={getAssetUrl('/logo-white.png')} alt="" className="w-full h-full object-contain drop-shadow-md" />
                 </div>
 
-                {/* Cartel Colgado Institucional - Cartel Real de Inmobiliaria con Banda VENDIDA / RESERVADA */}
+                {/* Rótulo gráfico de estado (RESERVADA / VENDIDA / ULTIMOS LOTES) */}
                 {property.statusBanner && property.statusBanner !== 'NINGUNA' && (
-                  <div className="absolute inset-0 pointer-events-none z-20 flex flex-col items-center justify-start select-none animate-fade-in">
-                    {/* Soft tint vignette over the photo (yellowish for reserved, dark for sold/other) */}
+                  <div className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center select-none animate-fade-in">
+                    {/* Soft tint overlay over the photo (green for reserved, dark for sold, subtle for últimos lotes) */}
                     <div
-                      className={`absolute inset-0 pointer-events-none transition-opacity duration-700 ${
-                        isReserved ? 'bg-yellow-400/25 group-hover:bg-yellow-400/10' : 'bg-black/25'
+                      className={`absolute inset-0 pointer-events-none transition-all duration-700 ${
+                        isReserved
+                          ? 'bg-[#48A82D]/30 group-hover:bg-[#48A82D]/12'
+                          : isSold
+                          ? 'bg-black/25'
+                          : 'bg-black/10'
                       }`}
                     />
 
-                    {/* Hanging Wires - Ultra-fine steel wire ("tipo alambre") */}
-                    <div className="relative flex justify-between w-[200px] sm:w-[240px] h-24 sm:h-32 md:h-36 pointer-events-none">
-                      {/* Left wire */}
-                      <div className="relative w-px h-full bg-gradient-to-b from-zinc-200 via-zinc-400 to-zinc-600 shadow-[0_0_1px_rgba(0,0,0,0.8)]">
-                        {/* Top hanging hook / anchor */}
-                        <div className="absolute -top-0.5 -left-[3px] w-2.5 h-1.5 rounded-b-xs bg-zinc-400 border border-zinc-600 shadow-xs" />
+                    {bannerInfo ? (
+                      <img
+                        src={bannerInfo.src}
+                        alt={bannerInfo.alt}
+                        className={`relative h-auto object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.5)] transition-transform duration-500 group-hover:scale-105 ${
+                          bannerInfo.variant === 'reservada'
+                            ? 'w-[74%] max-w-[420px]'
+                            : bannerInfo.variant === 'vendida'
+                            ? 'w-[78%] max-w-[440px]'
+                            : 'w-[82%] max-w-[460px]'
+                        }`}
+                      />
+                    ) : (
+                      <div className="relative bg-black text-white px-6 py-2.5 rounded-xl border-2 border-white/90 shadow-2xl transform -rotate-2">
+                        <span className="text-lg sm:text-xl font-black tracking-[0.2em] uppercase font-cinzel leading-none">
+                          {property.statusBanner}
+                        </span>
                       </div>
-                      {/* Right wire */}
-                      <div className="relative w-px h-full bg-gradient-to-b from-zinc-200 via-zinc-400 to-zinc-600 shadow-[0_0_1px_rgba(0,0,0,0.8)]">
-                        {/* Top hanging hook / anchor */}
-                        <div className="absolute -top-0.5 -left-[3px] w-2.5 h-1.5 rounded-b-xs bg-zinc-400 border border-zinc-600 shadow-xs" />
-                      </div>
-                    </div>
-
-                    {/* Hanging Plaque Container */}
-                    <div className="relative -mt-1 transform -rotate-1 group-hover:rotate-0 transition-transform duration-500 drop-shadow-[0_20px_28px_rgba(0,0,0,0.9)]">
-                      {/* Plaque Board: Solid Institutional Green Pleno with Inner Framing Line */}
-                      <div className="bg-[#48A82D] rounded-2xl overflow-hidden shadow-2xl flex flex-col items-center text-center w-[260px] sm:w-[300px] border-2 border-white/90">
-                        
-                        {/* Top Section: Verde Institucional con Logo Oficial MEF y Líneas del Logo */}
-                        <div className="relative w-full pt-3.5 pb-2.5 px-4 flex flex-col items-center justify-center bg-[#48A82D]">
-                          {/* Corner Anchors (Ojales de fijación) */}
-                          <div className="absolute top-2 left-3 w-3.5 h-3.5 rounded-full bg-black border border-white/80 flex items-center justify-center shadow-xs">
-                            <div className="w-1.5 h-1.5 rounded-full bg-zinc-300" />
-                          </div>
-                          <div className="absolute top-2 right-3 w-3.5 h-3.5 rounded-full bg-black border border-white/80 flex items-center justify-center shadow-xs">
-                            <div className="w-1.5 h-1.5 rounded-full bg-zinc-300" />
-                          </div>
-
-                          {/* Logo Oficial Blanco con sus líneas institucionales */}
-                          <img
-                            src={getAssetUrl('/logo-white.png')}
-                            alt="María Eugenia Fernández"
-                            className="h-8 sm:h-9 w-auto object-contain drop-shadow-xs"
-                          />
-                        </div>
-
-                        {/* Banda Plena Inferior: Amarilla con letra negra para RESERVADA, Negra con letra blanca para VENDIDA / otras */}
-                        <div
-                          className={`w-full py-2 sm:py-2.5 px-4 flex items-center justify-center border-t-2 border-white shadow-inner ${
-                            isReserved ? 'bg-yellow-400' : 'bg-black'
-                          }`}
-                        >
-                          <div className="flex items-center justify-center gap-2.5">
-                            <span className={`w-2 h-2 rounded-full ${isReserved ? 'bg-black' : 'bg-[#48A82D]'}`} />
-                            <span
-                              className={`text-lg sm:text-xl font-black tracking-[0.22em] uppercase font-cinzel leading-none drop-shadow-xs ${
-                                isReserved ? 'text-black' : 'text-white'
-                              }`}
-                            >
-                              {property.statusBanner}
-                            </span>
-                            <span className={`w-2 h-2 rounded-full ${isReserved ? 'bg-black' : 'bg-[#48A82D]'}`} />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                    )}
                   </div>
                 )}
 
